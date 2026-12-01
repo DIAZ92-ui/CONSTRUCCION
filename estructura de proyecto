@@ -1,0 +1,22 @@
+# Sistema de Cotización y Gestión de Planos de Construcción
+
+Aplicación web full-stack desarrollada con Node.js, Express, Microsoft SQL Server y Bootstrap 5 para la gestión de cotizaciones de obra, cálculo de metros cuadrados/cúbicos, asignación de albañiles, control de materiales, auditoría y reportes estadísticos.
+
+## Estructura del proyecto
+
+- `server2.js`: Servidor backend REST API con autenticación JWT y conexión a SQL Server (`CONSTRUCCION`).
+- `APY.html`: Portal de inicio de sesión, registro y panel de cliente para crear y consultar planos.
+- `panel.html`: Panel de administración con CRUD completo (`planos`, `materiales_plano`, `tipos_cimentacion`, `albaniles`, `usuarios`, `auditoria`) y gráficas con Chart.js.
+- `package.json`: Dependencias y scripts de ejecución de Node.js.
+
+## Requisitos previos
+
+- Node.js (v18 o superior)
+- Microsoft SQL Server (con la base de datos `CONSTRUCCION` configurada)
+
+## Instalación y ejecución
+
+1. Clonar el repositorio:
+   ```bash
+   git clone [https://github.com/TU_USUARIO/TU_REPOSITORIO.git](https://github.com/TU_USUARIO/TU_REPOSITORIO.git)
+   cd TU_REPOSITORIO
