@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Construcción · Portal</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+
+    <!-- 1. VISTA DE ACCESO (LOGIN / REGISTRO) -->
+    <div class="container" id="vistaAcceso" style="max-width: 440px;">
+        <div class="card shadow-sm mt-5">
+            <div class="card-header bg-dark text-white">
+                <h5 class="m-0" id="tituloCard">Construcción · Iniciar sesión</h5>
+            </div>
+            <div class="card-body">
+                <ul class="nav nav-tabs mb-3">
+                    <li class="nav-item">
+                        <button class="nav-link active" id="tabLogin" onclick="cambiarModo('login')">Iniciar
+                            sesión</button>
+                    </li>
+                    <li class="nav-item">
+                        <button class="nav-link" id="tabRegistro" onclick="cambiarModo('registro')">Registrarse</button>
+                    </li>
+                </ul>
+
+                <div class="mb-3 d-none" id="grupoNombre">
+                    <label class="form-label" for="nombre">Nombre completo</label>
+                    <input type="text" class="form-control" id="nombre" placeholder="Ej. Efraín Díaz">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="correo">Correo</label>
+                    <input type="email" class="form-control" id="correo" placeholder="efrain@gmail.com">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="contrasenia">Contraseña</label>
+                    <input type="password" class="form-control" id="contrasenia" placeholder="••••••••">
+                </div>
+
+                <div class="alert alert-danger py-2 d-none" id="errorAcceso"></div>
+                <button class="btn btn-primary w-100" id="btnAccion" onclick="enviarAcceso()">Entrar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. VISTA DEL CLIENTE (PLANO + HISTORIAL) -->
+    <div id="vistaCliente" class="d-none">
+        <nav class="navbar navbar-dark bg-dark px-3">
+            <span class="navbar-brand mb-0 h6">Construcción · Portal del Cliente</span>
+            <div class="d-flex align-items-center gap-3 text-white">
+                <span id="saludo"></span>
+                <button class="btn btn-outline-light btn-sm" onclick="salir()">Cerrar sesión</button>
+            </div>
+        </nav>
+
+        <div class="container-fluid px-4 my-4">
+            <div class="row g-4">
+                <!-- Formulario de nuevo plano -->
+                <div class="col-md-5">
+                    <div class="card shadow-sm">
+                        <div class="card-header bg-primary text-white">
+                            <h6 class="m-0">Crear nuevo plano de construcción</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="mb-3">
+                                <label class="form-label" for="id_albanil">Albañil que realizará la obra</label>
+                                <select class="form-select" id="id_albanil"></select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="id_cimentacion">Tipo de cimentación</label>
+                                <select class="form-select" id="id_cimentacion"></select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="descripcion">Descripción del plano</label>
+                                <textarea class="form-control" id="descripcion" rows="3"
+                                    placeholder="Ej. Casa de 1 nivel con 2 recámaras, sala, cocina y baño"></textarea>
+                            </div>
+                            <div class="row">
+                                <div class="col-6 mb-3">
+                                    <label class="form-label" for="ancho">Ancho (m)</label>
+                                    <input type="number" step="0.01" class="form-control" id="ancho" placeholder="9.00">
+                                </div>
+                                <div class="col-6 mb-3">
+                                    <label class="form-label" for="largo">Largo (m)</label>
+                                    <input type="number" step="0.01" class="form-control" id="largo"
+                                        placeholder="12.00">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label" for="resistencia">Resistencia del concreto</label>
+                                <select class="form-select" id="resistencia">
+                                    <option value="200kg/cm2">200 kg/cm²</option>
+                                    <option value="250kg/cm2">250 kg/cm²</option>
+                                    <option value="280kg/cm2" selected>280 kg/cm²</option>
+                                    <option value="300kg/cm2">300 kg/cm²</option>
+                                </select>
+                            </div>
+                            <div class="alert alert-danger py-2 d-none" id="msgError"></div>
+                            <div class="alert alert-success py-2 d-none" id="msgOk"></div>
+                            <button class="btn btn-primary w-100" onclick="guardarPlano()">GUARDAR PLANO EN LA
+                                LISTA</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Historial del cliente -->
+                <div class="col-md-7">
+                    <div class="card shadow-sm">
+                        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                            <h6 class="m-0">Mi historial de pedidos</h6>
+                            <button type="button" class="btn btn-outline-secondary btn-sm"
+                                onclick="cargarHistorial()">Actualizar</button>
+                        </div>
+                        <div class="card-body table-responsive">
+                            <table class="table table-sm table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>#</th>
+                                        <th>Descripción</th>
+                                        <th>Medidas</th>
+                                        <th>Resistencia</th>
+                                        <th>Albañil</th>
+                                        <th>Costo est.</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tablaHistorial"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API = "http://localhost:5000";
+        let modo = 'login';
+        let intervaloHistorial = null;
+
+        function getHeaders() {
+            return {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${sessionStorage.getItem('token')}`
+            };
+        }
+
+        function cambiarModo(nuevo) {
+            modo = nuevo;
+            document.getElementById('errorAcceso').classList.add('d-none');
+            document.getElementById('tabLogin').classList.toggle('active', modo === 'login');
+            document.getElementById('tabRegistro').classList.toggle('active', modo === 'registro');
+            document.getElementById('grupoNombre').classList.toggle('d-none', modo === 'login');
+            document.getElementById('tituloCard').textContent =
+                modo === 'login' ? 'Construcción · Iniciar sesión' : 'Construcción · Registro de cliente';
+            document.getElementById('btnAccion').textContent =
+                modo === 'login' ? 'Entrar' : 'Crear cuenta y entrar';
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !document.getElementById('vistaAcceso').classList.contains('d-none')) {
+                enviarAcceso();
+            }
+        });
+
+        async function enviarAcceso() {
+            const nombre = document.getElementById('nombre').value.trim();
+            const correo = document.getElementById('correo').value.trim();
+            const contrasenia = document.getElementById('contrasenia').value;
+            const err = document.getElementById('errorAcceso');
+            err.classList.add('d-none');
+
+            if (!correo || !contrasenia || (modo === 'registro' && !nombre)) {
+                err.textContent = "Completa todos los campos obligatorios";
+                err.classList.remove('d-none');
+                return;
+            }
+
+            const ruta = modo === 'login' ? '/login' : '/registro';
+            const payload = modo === 'login' ? { correo, contrasenia } : { nombre, correo, contrasenia };
+
+            try {
+                const res = await fetch(`${API}${ruta}`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "Error en la solicitud");
+
+                sessionStorage.setItem('token', data.token);
+                sessionStorage.setItem('rol', data.usuario.rol);
+                sessionStorage.setItem('nombre', data.usuario.nombre);
+
+                iniciarVista();
+            } catch (e) {
+                err.textContent = e.message === "Failed to fetch" ? "No se pudo conectar con el servidor" : e.message;
+                err.classList.remove('d-none');
+            }
+        }
+
+        function iniciarVista() {
+            const token = sessionStorage.getItem('token');
+            const rol = sessionStorage.getItem('rol');
+            const nombre = sessionStorage.getItem('nombre');
+
+            if (intervaloHistorial) {
+                clearInterval(intervaloHistorial);
+                intervaloHistorial = null;
+            }
+
+            if (!token) {
+                document.getElementById('vistaAcceso').classList.remove('d-none');
+                document.getElementById('vistaCliente').classList.add('d-none');
+                return;
+            }
+
+            if (rol === 'admin') {
+                window.location.href = 'panel.html';
+                return;
+            }
+
+            document.getElementById('vistaAcceso').classList.add('d-none');
+            document.getElementById('vistaCliente').classList.remove('d-none');
+            document.getElementById('saludo').textContent = `Hola, ${nombre || 'Cliente'}`;
+            cargarAlbaniles();
+            cargarCimentaciones();
+            cargarHistorial();
+
+            intervaloHistorial = setInterval(() => {
+                if (sessionStorage.getItem('token')) cargarHistorial();
+            }, 5000);
+        }
+
+        function salir() {
+            if (intervaloHistorial) {
+                clearInterval(intervaloHistorial);
+                intervaloHistorial = null;
+            }
+            sessionStorage.clear();
+            iniciarVista();
+        }
+
+        async function cargarAlbaniles() {
+            const res = await fetch(`${API}/albaniles`, { headers: getHeaders() });
+            const lista = await res.json();
+            const sel = document.getElementById('id_albanil');
+            sel.innerHTML = lista.map(a =>
+                `<option value="${a.id}">${a.nombre} — ${a.especialidad} (${a.experiencia_anios} años exp.)</option>`
+            ).join('');
+        }
+
+        async function cargarCimentaciones() {
+            const res = await fetch(`${API}/tipos_cimentacion`, { headers: getHeaders() });
+            const lista = await res.json();
+            const sel = document.getElementById('id_cimentacion');
+            sel.innerHTML = lista.map(t =>
+                `<option value="${t.id}">${t.nombre} ($${Number(t.costo_base_m2 || 0).toFixed(2)}/m²)</option>`
+            ).join('');
+        }
+
+        async function cargarHistorial() {
+            const res = await fetch(`${API}/planos`, { headers: getHeaders() });
+            if (!res.ok) return;
+            const planos = await res.json();
+            const tbody = document.getElementById('tablaHistorial');
+            if (!planos.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">Aún no tienes planos registrados.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = planos.map(p => `
+        <tr>
+          <td>${p.id}</td>
+          <td>${p.descripcion_cliente}</td>
+          <td>${p.ancho}m × ${p.largo}m (${p.m2} m²)</td>
+          <td>${p.resistencia}</td>
+          <td>${p.albanil || 'Sin asignar'}</td>
+          <td>$${Number(p.costo_total || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</td>
+        </tr>
+      `).join('');
+        }
+
+        async function guardarPlano() {
+            const err = document.getElementById('msgError');
+            const ok = document.getElementById('msgOk');
+            err.classList.add('d-none');
+            ok.classList.add('d-none');
+
+            const body = {
+                id_albanil: document.getElementById('id_albanil').value,
+                id_cimentacion: document.getElementById('id_cimentacion').value,
+                descripcion_cliente: document.getElementById('descripcion').value.trim(),
+                ancho: document.getElementById('ancho').value,
+                largo: document.getElementById('largo').value,
+                profundidad: 0.25,
+                resistencia: document.getElementById('resistencia').value
+            };
+
+            if (!body.descripcion_cliente || !body.ancho || !body.largo || !body.id_cimentacion) {
+                err.textContent = "Completa todos los campos obligatorios.";
+                err.classList.remove('d-none');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API}/planos`, {
+                    method: "POST",
+                    headers: getHeaders(),
+                    body: JSON.stringify(body)
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || "No se pudo guardar el plano");
+
+                ok.textContent = "Plano guardado correctamente en tu historial.";
+                ok.classList.remove('d-none');
+                document.getElementById('descripcion').value = '';
+                document.getElementById('ancho').value = '';
+                document.getElementById('largo').value = '';
+                await cargarHistorial();
+            } catch (e) {
+                err.textContent = e.message;
+                err.classList.remove('d-none');
+            }
+        }
+
+        iniciarVista();
+    </script>
+</body>
+
+</html>

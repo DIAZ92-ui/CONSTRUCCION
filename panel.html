@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <!-- Librería Chart.js para renderizar gráficas dinámicas en elementos <canvas> -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panel · Construcción</title>
+  <!-- Estilos de Bootstrap 5 para diseño responsivo, tablas, tarjetas y formularios -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
+</head>
+
+<body>
+  <!-- Barra navegación con datos del usuario activo y cierre de sesión -->
+  <nav class="navbar navbar-dark bg-dark">
+    <div class="container-fluid">
+      <span class="navbar-brand">Construcción</span>
+      <div class="d-flex align-items-center gap-3">
+        <span class="text-white small" id="quien"></span>
+        <button class="btn btn-primary btn-sm" onclick="cerrarSesion()">Cerrar sesión</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container-fluid mt-3">
+    <!-- Contenedor dinámico para las pestañas de cada tabla (se llena desde JS) -->
+
+    <ul class="nav nav-tabs" id="tabs"></ul>
+
+    <div class="card mt-3" id="cardForm">
+      <!-- Tarjeta del formulario dinámico para crear o editar registros solo visible para admin -->
+      <div class="card-header bg-dark text-white">
+        <h5 class="m-0" id="formTitle"></h5>
+      </div>
+      <div class="card-body">
+        <form class="row gy-2 gx-3" id="form" onsubmit="return false"></form>
+      </div>
+    </div>
+
+    <div class="mt-4 table-responsive" id="miDiv">Cargando...</div>
+
+    <!-- Reporte: Clientes con más pedidos + Gráfica -->
+    <div class="row g-4 mt-2 mb-5" id="seccionReporteClientes">
+      <div class="col-lg-7">
+        <div class="card shadow-sm">
+          <div class="card-header bg-dark text-white">
+            <h6 class="m-0">Reporte: Clientes con más pedidos</h6>
+          </div>
+          <div class="card-body table-responsive">
+            <table class="table table-sm table-striped align-middle">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Cliente</th>
+                  <th>Pedidos</th>
+                  <th>Total m²</th>
+                  <th>Monto estimado</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyReporteClientes"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="card shadow-sm">
+          <div class="card-header bg-dark text-white">
+            <h6 class="m-0">Gráfica de pedidos por cliente</h6>
+          </div>
+          <div class="card-body" style="position: relative; height: 260px;">
+            <canvas id="graficaClientes"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 1. CONFIGURACIÓN INICIAL, SEGURIDAD Y CONTROL DE SESIÓN
+    const API = "http://localhost:5000";
+    const token = sessionStorage.getItem('token');
+    const rol = sessionStorage.getItem('rol');
+    if (!token) window.location.href = 'APY.html';
+    const esAdmin = rol === 'admin';
+    document.getElementById('quien').textContent = `${sessionStorage.getItem('nombre') || ''} (${rol})`;
+    // Define columnas, campos de formulario, tipos de input y permisos por entidad
+    const TABLAS = {
+      planos: {
+        titulo: 'Planos',
+        singular: 'Plano',
+        cols: ['id', 'usuario', 'albanil', 'cimentacion', 'descripcion_cliente', 'ancho', 'largo', 'm2', 'm3', 'resistencia', 'costo_total'],
+        campos: [
+          { k: 'id_usuario', l: 'ID Usuario', t: 'number', step: '1' },
+          { k: 'id_albanil', l: 'ID Albañil', t: 'number', step: '1' },
+          { k: 'id_cimentacion', l: 'ID Cimentación', t: 'number', step: '1' },
+          { k: 'descripcion_cliente', l: 'Descripción', t: 'textarea' },
+          { k: 'ancho', l: 'Ancho (m)', t: 'number', step: '0.01' },
+          { k: 'largo', l: 'Largo (m)', t: 'number', step: '0.01' },
+          { k: 'profundidad', l: 'Profundidad (m)', t: 'number', step: '0.01', def: '0.25' },
+          { k: 'resistencia', l: 'Resistencia', t: 'text', def: '280kg/cm2' },
+          { k: 'costo_total', l: 'Costo total ($)', t: 'number', step: '0.01' }
+        ]
+      },
+      materiales_plano: {
+        titulo: 'Materiales', singular: 'Material',
+        cols: ['id', 'id_plano', 'nombre_material', 'cantidad', 'unidad_medida', 'precio_unitario', 'subtotal'],
+        campos: [
+          // 'from: planos' indica que las opciones del <select> se cargarán desde GET /planos
+          { k: 'id_plano', l: 'Plano', t: 'select', from: 'planos', label: o => `#${o.id} · ${String(o.descripcion_cliente || '').slice(0, 40)}` },
+          { k: 'nombre_material', l: 'Material', t: 'text' },
+          { k: 'cantidad', l: 'Cantidad', t: 'number', step: '0.01' },
+          { k: 'unidad_medida', l: 'Unidad', t: 'text' },
+          { k: 'precio_unitario', l: 'Precio unitario', t: 'number', step: '0.01' }
+        ],
+        nota: 'El subtotal se calcula automáticamente (cantidad × precio).'
+      },
+      tipos_cimentacion: {
+        titulo: 'Cimentaciones', singular: 'Cimentación',
+        cols: ['id', 'nombre', 'descripcion', 'costo_base_m2'],
+        campos: [
+          { k: 'nombre', l: 'Nombre', t: 'text' },
+          { k: 'descripcion', l: 'Descripción', t: 'textarea' },
+          { k: 'costo_base_m2', l: 'Costo base por m²', t: 'number', step: '0.01' }
+        ]
+      },
+      albaniles: {
+        titulo: 'Albañiles', singular: 'Albañil',
+        cols: ['id', 'nombre', 'telefono', 'especialidad', 'experiencia_anios', 'descripcion_cv'],
+        campos: [
+          { k: 'nombre', l: 'Nombre', t: 'text' },
+          { k: 'telefono', l: 'Teléfono', t: 'text' },
+          { k: 'especialidad', l: 'Especialidad', t: 'text' },
+          { k: 'experiencia_anios', l: 'Años de experiencia', t: 'number', step: '1' },
+          { k: 'descripcion_cv', l: 'Descripción / CV', t: 'textarea' }
+        ]
+      },
+      usuarios: {
+        titulo: 'Usuarios', singular: 'Usuario', soloAdmin: true,
+        // Oculta esta pestaña a usuarios con rol distinto de 'admin'
+        cols: ['id', 'nombre', 'correo', 'rol'],
+        campos: [
+          { k: 'nombre', l: 'Nombre', t: 'text' },
+          { k: 'correo', l: 'Correo', t: 'email' },
+          { k: 'contrasenia', l: 'Contraseña', t: 'password' },
+          { k: 'rol', l: 'Rol', t: 'select', opts: ['cliente', 'admin'] }
+        ],
+        nota: 'Al editar, deja la contraseña vacía para no cambiarla.'
+      },
+      auditoria: {
+        titulo: 'Auditoría', soloAdmin: true, soloLectura: true, ruta: 'auditoria',
+        cols: ['id', 'tabla', 'accion', 'usuario_sql', 'fecha', 'detalle'],
+        campos: []
+      }
+    };
+
+    let actual = null;
+    let datos = [];
+    let opciones = {};
+    let editId = null;
+    let chartClientes = null;
+
+    function esc(t) {
+      return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function cerrarSesion() {
+      sessionStorage.clear();
+      window.location.href = 'APY.html';
+    }
+    // Wrapper sobre fetch que adjunta automáticamente el token JWT y maneja errores 401
+    async function api(path, method = 'GET', body) {
+      const res = await fetch(API + path, {
+        method,
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+        body: body ? JSON.stringify(body) : undefined
+      });
+      if (res.status === 401) { cerrarSesion(); return null; }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Error en la petición');
+      return data;
+    }
+    // Dibuja las pestañas superiores filtrando las exclusivas de administrador
+    function dibujarTabs() {
+      const visibles = Object.entries(TABLAS).filter(([, t]) => esAdmin || !t.soloAdmin);
+      document.getElementById('tabs').innerHTML = visibles.map(([k, t]) =>
+        `<li class="nav-item"><button class="nav-link ${k === actual ? 'active' : ''}" onclick="cambiarTab('${k}')">${t.titulo}</button></li>`
+      ).join('');
+    }
+
+    async function cambiarTab(nombre) {
+      actual = nombre;
+      editId = null;
+      dibujarTabs();
+      await cargarOpciones();
+      dibujarForm();
+      await cargar();
+    }
+    // Descarga desde la API los datos necesarios para campos con propiedad 'from' (selects relacionales)
+    async function cargarOpciones() {
+      opciones = {};
+      if (!esAdmin) return;
+      const fuentes = [...new Set(TABLAS[actual].campos.filter(c => c.from).map(c => c.from))];
+      for (const f of fuentes) {
+        try { opciones[f] = (await api('/' + f)) || []; } catch { opciones[f] = []; }
+      }
+    }
+    // Genera el HTML individual de cada campo según su tipo ('select', 'textarea' o 'input')
+    function campoHTML(c) {
+      const id = 'f_' + c.k;
+      if (c.t === 'select') {
+        const ops = c.from
+          ? (opciones[c.from] || []).map(o => [o.id, c.label(o)])
+          : c.opts.map(o => [o, o]);
+        return `<select class="form-select" id="${id}">${ops.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>`;
+      }
+      if (c.t === 'textarea') return `<textarea class="form-control" id="${id}" rows="2"></textarea>`;
+      return `<input class="form-control" id="${id}" type="${c.t}" ${c.step ? `step="${c.step}"` : ''} value="${esc(c.def || '')}">`;
+    }
+    // Construye el formulario superior o lo oculta si el usuario no tiene permisos de escritura
+    function dibujarForm() {
+      const t = TABLAS[actual];
+      const card = document.getElementById('cardForm');
+      if (!esAdmin || t.soloLectura) { card.classList.add('d-none'); return; }
+      card.classList.remove('d-none');
+
+      document.getElementById('formTitle').textContent = editId ? `Editar ${t.singular} #${editId}` : `Nuevo ${t.singular}`;
+      document.getElementById('form').innerHTML =
+        t.campos.map(c => `<div class="col-md-3"><label class="form-label small mb-0">${c.l}</label>${campoHTML(c)}</div>`).join('') +
+        `<div class="col-12">
+           <button type="button" class="btn btn-success" onclick="guardar()">${editId ? 'Actualizar' : 'Guardar'}</button>
+           <button type="button" class="btn btn-primary" onclick="limpiar()">Limpiar</button>
+           ${t.nota ? `<span class="text-muted small ms-2">${t.nota}</span>` : ''}
+         </div>`;
+    }
+
+    function limpiar() {
+      editId = null;
+      dibujarForm();
+    }
+    // 5. OPERACIONES CRUD GENÉRICAS (CREAR, LEER, ACTUALIZAR, ELIMINAR)
+    async function guardar() {
+      const t = TABLAS[actual];
+      const body = {};
+      t.campos.forEach(c => { body[c.k] = document.getElementById('f_' + c.k).value; });
+      try {
+        if (editId) await api(`/${actual}/${editId}`, 'PUT', body);
+        else await api(`/${actual}`, 'POST', body);
+        alert(editId ? 'Actualizado correctamente' : 'Guardado correctamente');
+        editId = null;
+        await cargarOpciones();
+        dibujarForm();
+        await cargar();
+        if (esAdmin) await cargarReporteClientes();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+
+    function editar(id) {
+      const fila = datos.find(r => r.id === id);
+      if (!fila) return;
+      editId = id;
+      dibujarForm();
+      TABLAS[actual].campos.forEach(c => {
+        const el = document.getElementById('f_' + c.k);
+        el.value = c.k === 'contrasenia' ? '' : (fila[c.k] ?? '');
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function eliminar(id) {
+      if (!confirm(`¿Seguro que deseas eliminar el registro #${id}?`)) return;
+      try {
+        await api(`/${actual}/${id}`, 'DELETE');
+        await cargar();
+        if (esAdmin) await cargarReporteClientes();
+      } catch (e) {
+        alert(e.message);
+      }
+    }
+    // Obtiene los registros de la tabla activa desde el backend
+    async function cargar() {
+      const t = TABLAS[actual];
+      try {
+        datos = (await api('/' + (t.ruta || actual))) || [];
+        dibujarTabla();
+      } catch (e) {
+        document.getElementById('miDiv').textContent = e.message || 'Error al conectar con el servidor.';
+      }
+    }
+
+    function dibujarTabla() {
+      const t = TABLAS[actual];
+      if (!datos.length) {
+        document.getElementById('miDiv').innerHTML = "<p class='text-muted'>No hay registros.</p>";
+        return;
+      }
+      const acciones = esAdmin && !t.soloLectura;
+      let html = `<table class="table table-success table-striped table-sm align-middle"><thead><tr>` +
+        t.cols.map(c => `<th>${esc(c.replace(/_/g, ' '))}</th>`).join('') +
+        (acciones ? '<th>Acciones</th>' : '') + `</tr></thead><tbody>`;
+
+      datos.forEach(r => {
+        html += '<tr>' + t.cols.map(c => `<td>${esc(r[c])}</td>`).join('');
+        if (acciones) {
+          html += `<td class="text-nowrap">
+            <button class="btn btn-outline-primary btn-sm" onclick="editar(${r.id})">Editar</button>
+            <button class="btn btn-outline-danger btn-sm" onclick="eliminar(${r.id})">Eliminar</button>
+          </td>`;
+        }
+        html += '</tr>';
+      });
+      document.getElementById('miDiv').innerHTML = html + '</tbody></table>';
+    }
+    // REPORTE DE CLIENTES Y GRÁFICA CON CHART.JS PROFE DE BASE DE DATOS 
+    async function cargarReporteClientes() {
+      if (!esAdmin) {
+        document.getElementById('seccionReporteClientes').classList.add('d-none');
+        return;
+      }
+      try {
+        const lista = (await api('/reportes/clientes')) || [];
+        const tbody = document.getElementById('tbodyReporteClientes');
+        tbody.innerHTML = lista.map((c, i) => `
+          <tr>
+            <td>${i + 1}</td>
+            <td>${esc(c.cliente)}<br><small class="text-muted">${esc(c.correo)}</small></td>
+            <td><span class="badge bg-primary">${c.total_pedidos}</span></td>
+            <td>${Number(c.total_m2 || 0).toFixed(2)} m²</td>
+            <td>$${Number(c.inversion_total || 0).toLocaleString('es-MX', { minimumFractionDigits: 2 })}</td>
+          </tr>
+        `).join('');
+
+        const ctx = document.getElementById('graficaClientes').getContext('2d');
+        if (chartClientes) chartClientes.destroy();
+        chartClientes = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels: lista.map(c => c.cliente),
+            datasets: [{
+              label: 'Cantidad de planos pedidos',
+              data: lista.map(c => Number(c.total_pedidos || 0)),
+              backgroundColor: '#0d6efd',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              y: { beginAtZero: true, ticks: { stepSize: 1 } }
+            }
+          }
+        });
+      } catch (e) {
+        console.error('Error al cargar reporte:', e);
+        document.getElementById('tbodyReporteClientes').innerHTML =
+          `<tr><td colspan="5" class="text-danger small">Error al cargar reporte: ${esc(e.message)}</td></tr>`;
+      }
+    }
+    //  INICIALIZACIÓN DE LA APLICACIÓN
+    cambiarTab('planos');
+    cargarReporteClientes();
+  </script>
+</body>
+
+</html>
