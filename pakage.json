@@ -1,0 +1,16 @@
+{
+  "name": "api-construccion",
+  "version": "1.0.0",
+  "description": "API y portal web para cotización y gestión de planos de construcción",
+  "main": "server2.js",
+  "scripts": {
+    "start": "node server2.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "mssql": "^11.0.1"
+  }
+}
